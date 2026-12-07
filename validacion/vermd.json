@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "fecha": "2026-10-19",
+  "resultado": "pasaron",
+  "pruebas_runtime": 8,
+  "comprobaciones_cli_instalacion": 16,
+  "casos_cli_instalacion": [
+    "Instalador prepara dependencias una sola vez (npm simulado, módulos reales en caché)",
+    "Instala comando y runtime independientes en destino temporal",
+    "Reinstalar no ejecuta npm si las versiones coinciden",
+    "Actualizar conserva copia del comando anterior",
+    "Comando global desde otra carpeta: una selección abre exactamente el documento con espacios y tilde",
+    "Navegador se abre tras estar listo el servidor (HTTP y navegador simulados)",
+    "Menú busca carpeta actual sin incluir subcarpetas",
+    "Búsqueda recursiva explícita",
+    "Opción inválida vuelve a pedir selección",
+    "Cancelar no inicia visor ni navegador",
+    "Apertura directa permite omitir extensión",
+    "--sin-abrir muestra URL sin lanzar navegador",
+    "Las aperturas no ejecutan npm ni npx",
+    "Rechaza argumentos inválidos",
+    "Carpeta vacía devuelve mensaje y código 2",
+    "Puerto inválido devuelve un error claro"
+  ],
+  "medicion_clasificacion_md": {
+    "repeticiones": 12,
+    "importacion_y_render_mediana_ms": 30.4,
+    "proceso_node_completo_mediana_ms": 86.09,
+    "proceso_node_completo_maximo_ms": 90.09
+  },
+  "dependencias_reales": {
+    "markdown-it": "15.0.3",
+    "mermaid": "11.17.2",
+    "node": "v25.2.1"
+  },
+  "dobles_explicitos": {
+    "npm_instalador": "Simulado para registrar instalaciones y enlazar módulos reales ya presentes en caché; sin descargas",
+    "http_en_integracion_cli": "listen/address simulados porque el entorno rechaza bind TCP con EPERM",
+    "navegador": "spawn simulado para comprobar URL y orden de apertura"
+  },
+  "runtime": "Las 8 pruebas usan renderizador y bundle Mermaid reales; requests y responses HTTP en memoria sin sockets.",
+  "limitacion": "No se midió apertura real del navegador ni HTTP extremo a extremo. Los tiempos excluyen selección humana, bind TCP y navegador.",
+  "home_modificado": false,
+  "destino_instalacion_prueba": "Directorio temporal",
+  "pagos_o_llamadas_llm": false,
+  "inspeccion_visual": {
+    "navegador": "Chrome headless",
+    "documentos": [
+      "docs/clasificacion.md",
+      "docs/arquitectura.md"
+    ],
+    "resultado": "Tabla legible y diagrama Mermaid renderizado con bundle local",
+    "metodo": "HTML generado por el visor cargado como archivo local; no prueba HTTP de extremo a extremo"
+  }
+}

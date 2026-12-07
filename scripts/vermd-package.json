@@ -1,0 +1,10 @@
+{
+  "name": "vermd-local",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Visor local de Markdown sin descargas durante la apertura",
+  "dependencies": {
+    "markdown-it": "15.0.3",
+    "mermaid": "11.17.2"
+  }
+}

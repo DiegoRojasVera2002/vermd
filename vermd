@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# vermd: visor de Markdown con selección en la terminal desde la carpeta actual.
+set -euo pipefail
+
+recursive=false
+number_menu=false
+
+usage() {
+    cat <<'HELP'
+Uso: vermd [opciones] [archivo.md | archivo | carpeta]
+
+Sin argumentos: busca Markdown en la carpeta donde estás y muestra un menú.
+Con archivo: lo abre directamente; puedes omitir .md.
+Con carpeta: muestra el menú de archivos de esa carpeta.
+
+Opciones:
+  -r, --recursivo  Incluir también archivos de las subcarpetas.
+  --numeros       Usar un menú numerado aunque fzf esté disponible.
+  --terminal      Igual que --numeros; compatibilidad con el comando anterior.
+  --sin-abrir     Mostrar el enlace sin iniciar el navegador automáticamente.
+  -h, --help      Mostrar esta ayuda.
+
+Con fzf puedes buscar escribiendo, moverte con flechas y abrir con Enter.
+Sin fzf se muestra un menú numerado. Esc, Ctrl+C o Cancelar permiten salir.
+Requiere Node.js. Las dependencias se instalan una sola vez con el instalador.
+Cada apertura funciona localmente, sin npm/npx ni consultas de actualizaciones.
+El navegador se actualiza al guardar el Markdown. Ctrl+C detiene el servidor.
+HELP
+}
+
+while (( $# )); do
+    case "$1" in
+        -r|--recursivo) recursive=true; shift ;;
+        --numeros|--terminal) number_menu=true; shift ;;
+        --sin-abrir) export VERMD_NO_OPEN=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; break ;;
+        -*) printf 'Opción desconocida: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+        *) break ;;
+    esac
+done
+if (( $# > 1 )); then usage >&2; exit 2; fi
+if ! command -v node >/dev/null 2>&1; then
+    printf 'Falta Node.js para usar este visor.\n' >&2
+    exit 1
+fi
+
+choose_markdown() {
+    local directory="$1" selected filename
+    local -a files=() labels=() depth=()
+    if command -v rg >/dev/null 2>&1; then
+        if [[ "$recursive" == false ]]; then depth=(--maxdepth 1); fi
+        mapfile -d '' -t files < <(
+            rg --files --hidden --no-ignore -0 "${depth[@]}" \
+                --iglob '*.md' --iglob '*.markdown' \
+                --glob '!.git/**' --glob '!node_modules/**' --glob '!.venv/**' \
+                "$directory" | LC_ALL=C sort -z
+        )
+    else
+        if [[ "$recursive" == false ]]; then depth=(-maxdepth 1); fi
+        mapfile -d '' -t files < <(
+            find "$directory" "${depth[@]}" \
+                \( -type d \( -name .git -o -name node_modules -o -name .venv \) -prune \) -o \
+                \( -type f \( -iname '*.md' -o -iname '*.markdown' \) -print0 \) | LC_ALL=C sort -z
+        )
+    fi
+    if (( ${#files[@]} == 0 )); then
+        printf 'No hay archivos .md o .markdown en %s\n' "$directory" >&2
+        if [[ "$recursive" == false ]]; then
+            printf 'Para buscar también en subcarpetas: vermd --recursivo\n' >&2
+        fi
+        return 2
+    fi
+    for filename in "${files[@]}"; do labels+=("${filename#"${directory%/}/"}"); done
+    printf 'Markdown en %s (%s archivos)\n' "$directory" "${#files[@]}" >&2
+    if [[ "$number_menu" == false && -t 0 && -t 2 ]] && command -v fzf >/dev/null 2>&1; then
+        if IFS= read -r -d '' selected < <(
+            printf '%s\0' "${labels[@]}" | fzf --read0 --print0 --height=70% \
+                --layout=reverse --border --prompt='Markdown > ' \
+                --header='Escribe para buscar · ↑/↓ para elegir · Enter para abrir · Esc para salir'
+        ); then
+            printf '%s/%s\n' "${directory%/}" "$selected"
+            return 0
+        fi
+        return 1
+    fi
+    PS3='Número del archivo: '
+    select selected in "${labels[@]}" 'Cancelar'; do
+        if [[ "$selected" == 'Cancelar' ]]; then return 1; fi
+        if [[ -n "$selected" ]]; then
+            printf '%s/%s\n' "${directory%/}" "$selected"
+            return 0
+        fi
+        printf 'Elige uno de los números de la lista.\n' >&2
+    done
+    return 1
+}
+
+target="${1:-.}"
+if [[ -d "$target" ]]; then
+    directory="$(cd -- "$target" && pwd)"
+    if target="$(choose_markdown "$directory")"; then
+        :
+    else
+        selection_status=$?
+        if (( selection_status == 1 )); then exit 0; fi
+        exit "$selection_status"
+    fi
+elif [[ ! -f "$target" && -f "$target.md" ]]; then
+    target="$target.md"
+fi
+if [[ ! -f "$target" ]]; then
+    printf 'No existe el archivo: %s\n' "$target" >&2
+    exit 1
+fi
+case "${target,,}" in
+    *.md|*.markdown) ;;
+    *) printf 'Selecciona un archivo Markdown (.md o .markdown).\n' >&2; exit 2 ;;
+esac
+
+target="$(cd -- "$(dirname -- "$target")" && printf '%s/%s' "$PWD" "$(basename -- "$target")")"
+command_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+runtime="$command_dir/.vermd/viewer.cjs"
+if [[ ! -f "$runtime" ]]; then runtime="$command_dir/scripts/vermd_viewer.cjs"; fi
+if [[ ! -f "$runtime" ]]; then
+    printf 'Falta el visor. Vuelve a ejecutar scripts/instalar_vermd.sh del proyecto.\n' >&2
+    exit 1
+fi
+exec node "$runtime" "$target"
